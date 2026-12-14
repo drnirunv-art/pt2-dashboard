@@ -297,6 +297,7 @@ const MODE = new URLSearchParams(location.search).get("page") === "form" ? "form
 const SYSTEMS = [
   {key:"ระบบไฟฟ้าและสำรองไฟ", label:"ระบบไฟฟ้า/สำรองไฟ"},
   {key:"ระบบสำรองน้ำอาคาร", label:"ระบบสำรองน้ำอาคาร"},
+  {key:"ระบบปั้มน้ำขึ้นอาคาร", label:"ระบบปั้มน้ำขึ้นอาคาร"},
   {key:"Special room", label:"Special room"},
   {key:"ระบบปรับอากาศและระบายอากาศ", label:"ระบบปรับอากาศและระบายอากาศ"},
   {key:"ลิฟต์และบันไดเลื่อน", label:"ลิฟต์และบันไดเลื่อน"},
@@ -380,10 +381,10 @@ function renderDetail(){
   const list = all ? ITEMS : ITEMS.filter(i => i.sys === s.key);
   const st = all ? {total:1,idle:0,bad:ITEMS.some(i=>statusOf(i)===false)} : sysStats(s.key);
   $("detail-pill").innerHTML = `<span class="pill ${all?'btn yellow':'st-'+stClass(st)}">${esc(s.label)}</span>`;
-  $("detail-table").innerHTML = `<thead><tr><th class="c">ลำดับ</th><th>ระบบ</th><th>ชื่อ</th><th>รายละเอียด</th><th class="c">ค่าควบคุม</th><th class="c">ค่าที่ตรวจสอบ</th><th class="c">สถานะ</th></tr></thead><tbody>${
+  $("detail-table").innerHTML = `<thead><tr><th class="c">ลำดับ</th><th>ระบบ</th><th>ชื่อ</th><th>Location</th><th>รายละเอียด</th><th class="c">ค่าควบคุม</th><th class="c">ค่าที่ตรวจสอบ</th><th class="c">สถานะ</th></tr></thead><tbody>${
     list.length ? list.map((i,n) => { const r = state.values[i.id]; const v = statusOf(i);
-      return `<tr><td class="c num">${n+1}</td><td>${esc(i.sys)}</td><td>${esc(i.name)}</td><td>${esc(i.detail)}${r?.by?`<div class="by">${esc(r.by)} · ${new Date(r.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})}</div>`:""}</td><td class="c num">${esc(i.ctrl)}</td><td class="c num">${esc(fmt(i,r?.v))}</td><td class="stat ${v===true?'ok':v===false?'bad':'idle'}">${v===true?'ปกติ':v===false?'ผิดปกติ':'ยังไม่ตรวจ'}</td></tr>`;}).join("")
-    : `<tr><td colspan="7" class="note" style="padding:16px">ยังไม่มีรายการตรวจสอบของระบบนี้ในชีท</td></tr>`}</tbody>`;
+      return `<tr><td class="c num">${n+1}</td><td>${esc(i.sys)}</td><td>${esc(i.name)}</td><td>${esc(i.loc||"")}</td><td>${esc(i.detail)}${r?.by?`<div class="by">${esc(r.by)} · ${new Date(r.at).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})}</div>`:""}</td><td class="c num">${esc(i.ctrl)}</td><td class="c num">${esc(fmt(i,r?.v))}</td><td class="stat ${v===true?'ok':v===false?'bad':'idle'}">${v===true?'ปกติ':v===false?'ผิดปกติ':'ยังไม่ตรวจ'}</td></tr>`;}).join("")
+    : `<tr><td colspan="8" class="note" style="padding:16px">ยังไม่มีรายการตรวจสอบของระบบนี้ในชีท</td></tr>`}</tbody>`;
   $("detail-note").textContent = s.key === "ระบบปรับอากาศและระบายอากาศ" && PROJ.note ? "อุปกรณ์อื่นในระบบ: " + PROJ.note + " (ยังไม่มีเกณฑ์ในชีท)" : "";
 }
 function openDetail(i){ state.sys = i; $("dash-home").hidden = true; $("dash-detail").hidden = false; renderDetail(); window.scrollTo(0,0); }
@@ -414,7 +415,7 @@ function renderForm(){
   renderChips();
   const list = ITEMS.filter(i => i.sys === state.formSys);
   $("rows").innerHTML = list.map(it => `<div class="row ${rowClass(it)}" id="row-${it.id}">
-    <div><div class="nm">${esc(it.name)}</div>${it.detail!==it.name?`<div class="dt">${esc(it.detail)}</div>`:""}<div class="ct">ค่าควบคุม <b>${esc(it.ctrl)}</b>${state.values[it.id]?.by?` · ล่าสุดโดย ${esc(state.values[it.id].by)}`:""}</div></div>
+    <div><div class="nm">${esc(it.name)}</div>${it.detail!==it.name?`<div class="dt">${esc(it.detail)}</div>`:""}${it.loc?`<div class="dt">📍 ${esc(it.loc)}</div>`:""}<div class="ct">ค่าควบคุม <b>${esc(it.ctrl)}</b>${state.values[it.id]?.by?` · ล่าสุดโดย ${esc(state.values[it.id].by)}`:""}</div></div>
     <div class="inp">${inputHtml(it)}</div>${badgeHtml(it)}</div>`).join("");
   renderSavebar();
 }
@@ -543,7 +544,7 @@ function buildReport(){
   const bads = ITEMS.filter(i => statusOf(i) === false);
   const who = [...new Set(Object.values(state.values).map(r => r.by).filter(Boolean))].join(", ") || "-";
   const row = (i,n) => { const r = state.values[i.id]; const v = statusOf(i);
-    return `<tr><td class="c">${n}</td><td>${esc(i.name)}</td><td>${esc(i.detail)}</td><td class="c">${esc(i.ctrl)}</td><td class="c">${esc(fmt(i,r?.v))}</td><td class="c ${v===true?'ok':v===false?'bad':'idle'}">${v===true?'ปกติ':v===false?'ผิดปกติ':'ยังไม่ตรวจ'}</td><td>${r?.by?esc(r.by):""}</td></tr>`; };
+    return `<tr><td class="c">${n}</td><td>${esc(i.name)}</td><td>${esc(i.detail)}${i.loc?" · "+esc(i.loc):""}</td><td class="c">${esc(i.ctrl)}</td><td class="c">${esc(fmt(i,r?.v))}</td><td class="c ${v===true?'ok':v===false?'bad':'idle'}">${v===true?'ปกติ':v===false?'ผิดปกติ':'ยังไม่ตรวจ'}</td><td>${r?.by?esc(r.by):""}</td></tr>`; };
   const head = `<thead><tr><th class="c">ลำดับ</th><th>ชื่อ</th><th>รายละเอียด</th><th class="c">ค่าควบคุม</th><th class="c">ค่าที่ตรวจ</th><th class="c">สถานะ</th><th>ผู้ตรวจ</th></tr></thead>`;
   const detail = SYSTEMS.filter(s => ITEMS.some(i=>i.sys===s.key)).map(s =>
     `<h2>${esc(s.key)}</h2><table>${head}<tbody>${ITEMS.filter(i=>i.sys===s.key).map((i,n)=>row(i,n+1)).join("")}</tbody></table>`).join("");
@@ -642,15 +643,15 @@ $("export").onclick = async () => {
     s1.columns = [{width:34},{width:14},{width:10},{width:10},{width:12},{width:10}];
     const s2 = wb.addWorksheet("OP_PT2");
     s2.addRow([PROJ.name + "  วันที่ " + state.date]).getCell(1).fill = yellow;
-    const h2 = s2.addRow(["ระบบ","ชื่อ","รายละเอียด","ค่าควบคุม","ค่าที่ตรวจสอบ","สถานะ","ผู้ตรวจ","เวลา"]);
+    const h2 = s2.addRow(["ระบบ","ชื่อ","Location","รายละเอียด","ค่าควบคุม","ค่าที่ตรวจสอบ","สถานะ","ผู้ตรวจ","เวลา"]);
     h2.eachCell(c => { c.fill = yellow; c.font = {bold:true}; c.border = border; });
     ITEMS.forEach(i => { const rec = state.values[i.id]; const st = statusOf(i);
-      const r = s2.addRow([i.sys, i.name === i.detail && i.sys==="ลิฟต์และบันไดเลื่อน" ? "" : i.name, i.detail, i.ctrl, rec ? rec.v : "", st===true?"ปกติ":st===false?"ผิดปกติ":"", rec?.by || "", rec?.at ? new Date(rec.at).toLocaleString("th-TH") : ""]);
+      const r = s2.addRow([i.sys, i.name === i.detail && i.sys==="ลิฟต์และบันไดเลื่อน" ? "" : i.name, i.loc || "", i.detail, i.ctrl, rec ? rec.v : "", st===true?"ปกติ":st===false?"ผิดปกติ":"", rec?.by || "", rec?.at ? new Date(rec.at).toLocaleString("th-TH") : ""]);
       r.eachCell({includeEmpty:true}, c => c.border = border);
-      if (i.kind === "PCT" && typeof rec?.v === "number") r.getCell(5).numFmt = "0%";
-      r.getCell(5).alignment = r.getCell(4).alignment = {horizontal:"center"};
-      if (st !== null) r.getCell(6).fill = st ? green : red; });
-    s2.columns = [{width:32},{width:20},{width:44},{width:16},{width:14},{width:10},{width:18},{width:20}];
+      if (i.kind === "PCT" && typeof rec?.v === "number") r.getCell(6).numFmt = "0%";
+      r.getCell(6).alignment = r.getCell(5).alignment = {horizontal:"center"};
+      if (st !== null) r.getCell(7).fill = st ? green : red; });
+    s2.columns = [{width:32},{width:20},{width:22},{width:44},{width:16},{width:14},{width:10},{width:18},{width:20}];
     const buf = await wb.xlsx.writeBuffer();
     const filename = `OP_${PROJECT.toUpperCase()}_${state.date.split("-").reverse().join("")}.xlsx`;
     const blob = new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
